@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>M5Stack Window Controller</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #111;
+      color: #fff;
+      text-align: center;
+      padding: 20px;
+    }
+    h1 { margin-bottom: 10px; }
+    .value {
+      font-size: 1.3rem;
+      margin: 8px 0;
+    }
+    button {
+      width: 80%;
+      max-width: 300px;
+      padding: 12px;
+      margin: 8px 0;
+      font-size: 1rem;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #btn-open { background: #4caf50; color: white; }
+    #btn-close { background: #f44336; color: white; }
+    #btn-refresh { background: #2196f3; color: white; }
+    .status { margin-top: 10px; color: #ccc; }
+  </style>
+</head>
+<body>
+  <h1>M5Stack Window Control</h1>
+
+  <div class="value" id="temp">Temperature: -- °C</div>
+  <div class="value" id="hum">Humidity: -- %</div>
+
+  <button id="btn-refresh" onclick="updateAll()">Refresh Now</button>
+  <button id="btn-open" onclick="openWindow()">OPEN WINDOW</button>
+  <button id="btn-close" onclick="closeWindow()">CLOSE WINDOW</button>
+
+  <div class="status" id="status">Status: idle</div>
+
+  <script>
+    const CHANNEL_ID = 3158427;
+    const READ_KEY   = "OPNB59TYJ7XAPN2C";
+    const WRITE_KEY  = "ZTIUWT439RR8YQYR";
+
+    async function readTemperature() {
+      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/fields/1.json?api_key=${READ_KEY}&results=1`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const temp = data.feeds[0].field1;
+      document.getElementById("temp").textContent = `Temperature: ${temp} °C`;
+    }
+
+    async function readHumidity() {
+      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/fields/2.json?api_key=${READ_KEY}&results=1`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const hum = data.feeds[0].field2;
+      document.getElementById("hum").textContent = `Humidity: ${hum} %`;
+    }
+
+    async function openWindow() {
+      await fetch(`https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field3=1`);
+      document.getElementById("status").textContent = "Status: OPEN command sent";
+    }
+
+    async function closeWindow() {
+      await fetch(`https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field3=0`);
+      document.getElementById("status").textContent = "Status: CLOSE command sent";
+    }
+
+    async function updateAll() {
+      document.getElementById("status").textContent = "Status: updating...";
+      await readTemperature();
+      await readHumidity();
+      document.getElementById("status").textContent = "Status: updated";
+    }
+
+    setInterval(updateAll, 15000);
+    window.onload = updateAll;
+  </script>
+</body>
+</html>
