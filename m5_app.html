@@ -50,8 +50,10 @@
     const READ_KEY   = "OPNB59TYJ7XAPN2C";
     const WRITE_KEY  = "ZTIUWT439RR8YQYR";
 
+    let lastUpdate = 0;
+
     async function readTemperature() {
-      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/fields/1.json?api_key=${READ_KEY}&results=1`;
+      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/fields/1.json?api_key=${READ_KEY}&results=1&ts=${Date.now()}`;
       const res = await fetch(url);
       const data = await res.json();
       const temp = data.feeds[0].field1;
@@ -59,28 +61,46 @@
     }
 
     async function readHumidity() {
-      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/fields/2.json?api_key=${READ_KEY}&results=1`;
+      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/fields/2.json?api_key=${READ_KEY}&results=1&ts=${Date.now()}`;
       const res = await fetch(url);
       const data = await res.json();
       const hum = data.feeds[0].field2;
       document.getElementById("hum").textContent = `Humidity: ${hum} %`;
     }
 
-    async function openWindow() {
-      await fetch(`https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field3=1`);
-      document.getElementById("status").textContent = "Status: OPEN command sent";
+    async function sendCommand(value) {
+      const now = Date.now();
+
+      // Prevent too fast updates
+      if (now - lastUpdate < 16000) {
+        document.getElementById("status").textContent =
+          "WAIT 15s before sending another command!";
+        return;
+      }
+
+      lastUpdate = now;
+
+      const url = `https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field3=${value}&ts=${Date.now()}`;
+      const response = await fetch(url);
+      const text = await response.text();
+
+      if (text === "0") {
+        document.getElementById("status").textContent =
+          "ThingSpeak BLOCKED update! Try again after 15s.";
+      } else {
+        document.getElementById("status").textContent =
+          `Command OK (entry #${text})`;
+      }
     }
 
-    async function closeWindow() {
-      await fetch(`https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field3=0`);
-      document.getElementById("status").textContent = "Status: CLOSE command sent";
-    }
+    function openWindow() { sendCommand(1); }
+    function closeWindow() { sendCommand(0); }
 
     async function updateAll() {
-      document.getElementById("status").textContent = "Status: updating...";
+      document.getElementById("status").textContent = "Updating...";
       await readTemperature();
       await readHumidity();
-      document.getElementById("status").textContent = "Status: updated";
+      document.getElementById("status").textContent = "Updated!";
     }
 
     setInterval(updateAll, 15000);
