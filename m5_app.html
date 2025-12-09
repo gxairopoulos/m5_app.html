@@ -30,10 +30,11 @@
     #btn-open { background: #4caf50; color: white; }
     #btn-close { background: #f44336; color: white; }
     #btn-refresh { background: #2196f3; color: white; }
-    .status { margin-top: 10px; color: #ccc; }
+    .status { margin-top: 14px; color: #ccc; font-size: 1.1rem; }
   </style>
 </head>
 <body>
+
   <h1>M5Stack Window Control</h1>
 
   <div class="value" id="temp">Temperature: -- °C</div>
@@ -52,6 +53,9 @@
 
     let lastUpdate = 0;
 
+    // =========================
+    // READ SENSOR VALUES
+    // =========================
     async function readTemperature() {
       const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/fields/1.json?api_key=${READ_KEY}&results=1&ts=${Date.now()}`;
       const res = await fetch(url);
@@ -68,34 +72,43 @@
       document.getElementById("hum").textContent = `Humidity: ${hum} %`;
     }
 
+    // =========================
+    // SEND COMMAND (OPEN/CLOSE)
+    // =========================
     async function sendCommand(value) {
+
       const now = Date.now();
 
-      // Prevent too fast updates
+      // Block rapid updates (ThingSpeak rule)
       if (now - lastUpdate < 16000) {
         document.getElementById("status").textContent =
-          "WAIT 15s before sending another command!";
+          "WAIT 15 seconds before sending another command!";
         return;
       }
 
       lastUpdate = now;
+      document.getElementById("status").textContent = "Sending command...";
 
       const url = `https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field3=${value}&ts=${Date.now()}`;
       const response = await fetch(url);
-      const text = await response.text();
+      const result = await response.text();
 
-      if (text === "0") {
+      if (result === "0") {
         document.getElementById("status").textContent =
-          "ThingSpeak BLOCKED update! Try again after 15s.";
-      } else {
-        document.getElementById("status").textContent =
-          `Command OK (entry #${text})`;
+          "UPDATE BLOCKED by ThingSpeak — try again after 15 seconds!";
+        return;
       }
+
+      document.getElementById("status").textContent =
+        `Command successful (entry #${result})`;
     }
 
-    function openWindow() { sendCommand(1); }
+    function openWindow()  { sendCommand(1); }
     function closeWindow() { sendCommand(0); }
 
+    // =========================
+    // UPDATE ALL VALUES
+    // =========================
     async function updateAll() {
       document.getElementById("status").textContent = "Updating...";
       await readTemperature();
@@ -106,5 +119,6 @@
     setInterval(updateAll, 15000);
     window.onload = updateAll;
   </script>
+
 </body>
 </html>
