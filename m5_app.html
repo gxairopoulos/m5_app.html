@@ -1,124 +1,280 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="el">
 <head>
   <meta charset="UTF-8" />
-  <title>M5Stack Window Controller</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Window Controller</title>
   <style>
+    /* ================= CSS STYLING ================= */
+    :root {
+      --bg-color: #1a1a2e;
+      --card-bg: #16213e;
+      --text-main: #ffffff;
+      --text-muted: #a0a0a0;
+      --accent-temp: #e94560;
+      --accent-hum: #4cc9f0;
+      --btn-open: #2ec4b6;
+      --btn-close: #e71d36;
+      --btn-refresh: #fca311;
+    }
+
     body {
-      font-family: Arial, sans-serif;
-      background: #111;
-      color: #fff;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-color);
+      color: var(--text-main);
+      margin: 0;
+      padding: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      background: var(--card-bg);
+      width: 90%;
+      max-width: 400px;
+      padding: 30px;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
       text-align: center;
-      padding: 20px;
     }
-    h1 { margin-bottom: 10px; }
+
+    h1 {
+      font-size: 1.5rem;
+      margin-bottom: 5px;
+      letter-spacing: 1px;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      margin-bottom: 25px;
+    }
+
+    /* Sensor Grid */
+    .sensor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+      margin-bottom: 30px;
+    }
+
+    .sensor-card {
+      background: rgba(255, 255, 255, 0.05);
+      padding: 15px;
+      border-radius: 15px;
+      transition: transform 0.2s;
+    }
+
+    .sensor-card:hover {
+      transform: translateY(-5px);
+    }
+
+    .label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
     .value {
-      font-size: 1.3rem;
-      margin: 8px 0;
+      font-size: 1.8rem;
+      font-weight: bold;
+      margin-top: 5px;
     }
+
+    #temp-val { color: var(--accent-temp); }
+    #hum-val { color: var(--accent-hum); }
+
+    /* Buttons */
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
     button {
-      width: 80%;
-      max-width: 300px;
-      padding: 12px;
-      margin: 8px 0;
-      font-size: 1rem;
       border: none;
-      border-radius: 8px;
+      padding: 15px;
+      font-size: 1rem;
+      font-weight: bold;
+      border-radius: 10px;
       cursor: pointer;
+      color: white;
+      transition: opacity 0.2s, transform 0.1s;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.2);
     }
-    #btn-open { background: #4caf50; color: white; }
-    #btn-close { background: #f44336; color: white; }
-    #btn-refresh { background: #2196f3; color: white; }
-    .status { margin-top: 14px; color: #ccc; font-size: 1.1rem; }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-open { background: var(--btn-open); }
+    .btn-close { background: var(--btn-close); }
+    .btn-refresh { background: var(--btn-refresh); color: #1a1a2e; margin-bottom: 20px;}
+
+    /* Status Bar */
+    .status-box {
+      margin-top: 25px;
+      padding: 10px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 8px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .blink {
+      animation: blinker 1.5s linear infinite;
+      color: var(--btn-refresh);
+    }
+
+    @keyframes blinker {
+      50% { opacity: 0.5; }
+    }
   </style>
 </head>
 <body>
 
-  <h1>M5Stack Window Control</h1>
+  <div class="container">
+    <h1>Control Panel</h1>
+    <div class="subtitle">M5Stack IoT Monitor</div>
 
-  <div class="value" id="temp">Temperature: -- °C</div>
-  <div class="value" id="hum">Humidity: -- %</div>
+    <button class="btn-refresh" onclick="manualRefresh()">↻ REFRESH DATA</button>
 
-  <button id="btn-refresh" onclick="updateAll()">Refresh Now</button>
-  <button id="btn-open" onclick="openWindow()">OPEN WINDOW</button>
-  <button id="btn-close" onclick="closeWindow()">CLOSE WINDOW</button>
+    <div class="sensor-grid">
+      <div class="sensor-card">
+        <div class="label">Temperature</div>
+        <div class="value" id="temp-val">-- °C</div>
+      </div>
+      <div class="sensor-card">
+        <div class="label">Humidity</div>
+        <div class="value" id="hum-val">-- %</div>
+      </div>
+    </div>
 
-  <div class="status" id="status">Status: idle</div>
+    <div class="btn-group">
+      <button class="btn-open" onclick="openWindow()">OPEN WINDOW</button>
+      <button class="btn-close" onclick="closeWindow()">CLOSE WINDOW</button>
+    </div>
+
+    <div class="status-box" id="status">System Ready</div>
+  </div>
 
   <script>
+    // ================= CONFIGURATION =================
     const CHANNEL_ID = 3158427;
     const READ_KEY   = "OPNB59TYJ7XAPN2C";
     const WRITE_KEY  = "ZTIUWT439RR8YQYR";
 
-    let lastUpdate = 0;
+    let lastCommandTime = 0;
+    let isSystemOff = false; // Flag για να ξέρουμε αν κλείσαμε το σύστημα
 
-    // =========================
-    // READ SENSOR VALUES
-    // =========================
-    async function readTemperature() {
-      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/fields/1.json?api_key=${READ_KEY}&results=1&ts=${Date.now()}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      const temp = data.feeds[0].field1;
-      document.getElementById("temp").textContent = `Temperature: ${temp} °C`;
+    // ================= FUNCTIONS =================
+
+    // 1. Λήψη δεδομένων από ThingSpeak
+    async function fetchData() {
+      // Αν έχουμε πατήσει Close, δεν ενημερώνουμε τις τιμές (μένουν --)
+      if (isSystemOff) return;
+
+      updateStatus("Updating data...", true);
+      
+      try {
+        const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/feeds.json?api_key=${READ_KEY}&results=1`;
+        const response = await fetch(url);
+        const data = await response.json();
+
+        if (data.feeds && data.feeds.length > 0) {
+          const feed = data.feeds[0];
+          
+          // Ενημέρωση τιμών στην οθόνη
+          document.getElementById("temp-val").textContent = parseFloat(feed.field1).toFixed(1) + " °C";
+          document.getElementById("hum-val").textContent = parseFloat(feed.field2).toFixed(0) + " %";
+          
+          updateStatus("Last update: " + new Date().toLocaleTimeString(), false);
+        }
+      } catch (error) {
+        console.error(error);
+        updateStatus("Connection Error!", false);
+      }
     }
 
-    async function readHumidity() {
-      const url = `https://api.thingspeak.com/channels/${CHANNEL_ID}/fields/2.json?api_key=${READ_KEY}&results=1&ts=${Date.now()}`;
-      const res = await fetch(url);
-      const data = await res.json();
-      const hum = data.feeds[0].field2;
-      document.getElementById("hum").textContent = `Humidity: ${hum} %`;
-    }
-
-    // =========================
-    // SEND COMMAND (OPEN/CLOSE)
-    // =========================
-    async function sendCommand(value) {
-
+    // 2. Αποστολή εντολής (Open/Close)
+    async function sendCommand(state) {
       const now = Date.now();
-
-      // Block rapid updates (ThingSpeak rule)
-      if (now - lastUpdate < 16000) {
-        document.getElementById("status").textContent =
-          "WAIT 15 seconds before sending another command!";
+      
+      // ThingSpeak όριο 15 δευτερολέπτων
+      if (now - lastCommandTime < 15000) {
+        alert("Please wait 15 seconds before sending another command.");
         return;
       }
 
-      lastUpdate = now;
-      document.getElementById("status").textContent = "Sending command...";
+      lastCommandTime = now;
+      updateStatus("Sending command to M5Stack...", true);
 
-      const url = `https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field3=${value}&ts=${Date.now()}`;
-      const response = await fetch(url);
-      const result = await response.text();
-
-      if (result === "0") {
-        document.getElementById("status").textContent =
-          "UPDATE BLOCKED by ThingSpeak — try again after 15 seconds!";
-        return;
+      // Στέλνουμε 0 ή 1 στο Field 3
+      const url = `https://api.thingspeak.com/update?api_key=${WRITE_KEY}&field3=${state}`;
+      
+      try {
+        await fetch(url);
+        if (state === 1) {
+             updateStatus("Command sent: OPEN. Waiting for M5Stack...", false);
+        } else {
+             updateStatus("Command sent: CLOSE. System OFF.", false);
+        }
+      } catch (error) {
+        updateStatus("Failed to send command.", false);
       }
-
-      document.getElementById("status").textContent =
-        `Command successful (entry #${result})`;
     }
 
-    function openWindow()  { sendCommand(1); }
-    function closeWindow() { sendCommand(0); }
+    // ================= BUTTON ACTIONS =================
 
-    // =========================
-    // UPDATE ALL VALUES
-    // =========================
-    async function updateAll() {
-      document.getElementById("status").textContent = "Updating...";
-      await readTemperature();
-      await readHumidity();
-      document.getElementById("status").textContent = "Updated!";
+    function openWindow() {
+      isSystemOff = false; // Ενεργοποίηση συστήματος
+      sendCommand(1);      // Στέλνουμε 1
+      
+      // Δίνουμε οπτική ένδειξη ότι περιμένουμε δεδομένα
+      document.getElementById("temp-val").textContent = "...";
+      document.getElementById("hum-val").textContent = "...";
+      
+      // Ξεκινάμε να τραβάμε δεδομένα μετά από λίγο
+      setTimeout(fetchData, 2000);
     }
 
-    setInterval(updateAll, 15000);
-    window.onload = updateAll;
+    function closeWindow() {
+      isSystemOff = true;  // Απενεργοποίηση συστήματος
+      sendCommand(0);      // Στέλνουμε 0
+      
+      // ΜΗΔΕΝΙΣΜΟΣ ΤΙΜΩΝ (Null ola)
+      document.getElementById("temp-val").textContent = "--";
+      document.getElementById("hum-val").textContent = "--";
+      document.getElementById("status").textContent = "Window CLOSED - Monitoring Paused";
+    }
+
+    function manualRefresh() {
+      isSystemOff = false; // Αν πατήσει refresh, θεωρούμε ότι θέλει να δει τιμές
+      fetchData();
+    }
+
+    function updateStatus(msg, blinking) {
+      const statusEl = document.getElementById("status");
+      statusEl.textContent = msg;
+      if (blinking) statusEl.classList.add("blink");
+      else statusEl.classList.remove("blink");
+    }
+
+    // ================= AUTO UPDATE =================
+    // Τρέχει κάθε 20 δευτερόλεπτα αυτόματα
+    setInterval(fetchData, 20000);
+    
+    // Πρώτη εκτέλεση όταν ανοίγει η σελίδα
+    window.onload = fetchData;
+
   </script>
-
 </body>
 </html>
